@@ -1,0 +1,328 @@
+{% extends 'kasir/base.html' %}
+{% load humanize %}
+{% block title %}POS - Transaksi{% endblock %}
+{% block page_title %}POS / Transaksi{% endblock %}
+
+{% block content %}
+<div class="pos-container">
+    <div class="pos-menu-panel">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Pilih Menu</span>
+                <input type="text" class="form-control form-control-sm" style="width:200px" id="searchItem" placeholder="Cari menu...">
+            </div>
+            <div class="card-body">
+                <div class="pos-categories" id="categoryFilter">
+                    <button class="btn btn-primary btn-sm active" data-category="all">Semua</button>
+                    {% for cat in categories %}
+                    <button class="btn btn-outline-primary btn-sm" data-category="cat-{{ cat.id }}">{{ cat.name }}</button>
+                    {% endfor %}
+                </div>
+                <div class="pos-items-grid" id="itemsGrid">
+                    {% for item in items %}
+                    <div class="menu-item-card" data-id="{{ item.id }}" data-name="{{ item.name }}" data-price="{{ item.price }}" data-category="cat-{{ item.category.id }}" data-stock="{{ item.stock }}">
+                        <div class="item-icon">
+                            <i class="bi bi-cup-hot-fill"></i>
+                        </div>
+                        <div class="item-name">{{ item.name }}</div>
+                        <div class="item-price">Rp{{ item.price|floatformat:0|intcomma }}</div>
+                        <div class="item-stock">Stok: {{ item.stock }}</div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state" style="grid-column: 1/-1;">
+                        <i class="bi bi-inbox"></i>
+                        <p class="mb-0">Tidak ada menu tersedia</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pos-cart-panel">
+        <div class="card flex-fill d-flex flex-column">
+            <div class="cart-header">
+                <span><i class="bi bi-cart me-2"></i>Keranjang</span>
+                <button class="btn btn-sm btn-outline-danger" id="clearCart">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+            <div class="cart-items" id="cartItems">
+                <div class="empty-state" id="emptyCart">
+                    <i class="bi bi-cart"></i>
+                    <p class="mb-0">Belum ada item</p>
+                    <small class="text-muted">Klik menu untuk menambahkan</small>
+                </div>
+            </div>
+            <div class="cart-footer">
+                <div class="cart-total-row">
+                    <span class="cart-total-label">Subtotal</span>
+                    <span class="cart-total-value" id="subtotal">Rp0</span>
+                </div>
+                <div class="cart-total-row mb-3">
+                    <span class="cart-total-label">Total Item</span>
+                    <span class="cart-total-value" id="totalItems">0</span>
+                </div>
+                <hr>
+                <div class="cart-total-row mb-3">
+                    <span class="cart-total-label fw-bold">Total Bayar</span>
+                    <span class="cart-grand-total" id="grandTotal">Rp0</span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw600">Jumlah Bayar</label>
+                    <input type="number" class="payment-input" id="paymentInput" placeholder="0" min="0">
+                </div>
+
+                <div class="cart-total-row mb-3">
+                    <span class="cart-total-label">Kembalian</span>
+                    <span class="change-value" id="changeDisplay">Rp0</span>
+                </div>
+
+                <button class="btn btn-success w-100 btn-lg" id="payBtn" disabled>
+                    <i class="bi bi-check-lg me-2"></i>Bayar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content text-center p-4">
+            <div class="mb-3">
+                <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+            </div>
+            <h5 class="fw-bold mb-1">Transaksi Berhasil!</h5>
+            <p class="text-muted mb-3" id="successInfo">Kembalian: Rp0</p>
+            <div class="d-grid gap-2">
+                <a href="#" id="printReceiptBtn" class="btn btn-primary" target="_blank">
+                    <i class="bi bi-printer me-2"></i>Cetak Struk
+                </a>
+                <button class="btn btn-outline-secondary" id="newTransactionBtn">
+                    <i class="bi bi-plus-lg me-2"></i>Transaksi Baru
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+    let cart = [];
+    let currentTransactionId = null;
+
+    function formatRupiah(amount) {
+        return 'Rp' + new Intl.NumberFormat('id-ID').format(Math.round(amount));
+    }
+
+    function updateCart() {
+        const container = document.getElementById('cartItems');
+        const emptyEl = document.getElementById('emptyCart');
+        const subtotalEl = document.getElementById('subtotal');
+        const totalItemsEl = document.getElementById('totalItems');
+        const grandTotalEl = document.getElementById('grandTotal');
+
+        container.innerHTML = '';
+        let subtotal = 0;
+        let totalQty = 0;
+
+        if (cart.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state" id="emptyCart">
+                    <i class="bi bi-cart"></i>
+                    <p class="mb-0">Belum ada item</p>
+                    <small class="text-muted">Klik menu untuk menambahkan</small>
+                </div>
+            `;
+            subtotalEl.textContent = 'Rp0';
+            totalItemsEl.textContent = '0';
+            grandTotalEl.textContent = 'Rp0';
+            document.getElementById('payBtn').disabled = true;
+            updateChange();
+            return;
+        }
+
+        cart.forEach((item, index) => {
+            const itemTotal = item.price * item.qty;
+            subtotal += itemTotal;
+            totalQty += item.qty;
+
+            const div = document.createElement('div');
+            div.className = 'cart-item';
+            div.innerHTML = `
+                <div class="cart-item-info">
+                    <div class="cart-item-name">${item.name}</div>
+                    <div class="cart-item-price">${formatRupiah(item.price)}</div>
+                </div>
+                <div class="cart-item-qty">
+                    <button class="qty-minus" onclick="updateQty(${index}, -1)">−</button>
+                    <span class="qty-value">${item.qty}</span>
+                    <button class="qty-plus" onclick="updateQty(${index}, 1)">+</button>
+                    <button class="btn btn-sm text-danger ms-1 p-0" onclick="removeItem(${index})">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        subtotalEl.textContent = formatRupiah(subtotal);
+        totalItemsEl.textContent = totalQty;
+        grandTotalEl.textContent = formatRupiah(subtotal);
+        document.getElementById('payBtn').disabled = false;
+        updateChange();
+    }
+
+    function updateQty(index, delta) {
+        const newQty = cart[index].qty + delta;
+        if (newQty <= 0) {
+            cart.splice(index, 1);
+        } else {
+            cart[index].qty = newQty;
+        }
+        updateCart();
+    }
+
+    function removeItem(index) {
+        cart.splice(index, 1);
+        updateCart();
+    }
+
+    function updateChange() {
+        const payment = parseFloat(document.getElementById('paymentInput').value) || 0;
+        const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+        const change = payment - total;
+        const el = document.getElementById('changeDisplay');
+        el.textContent = formatRupiah(change);
+        el.className = 'change-value' + (change < 0 ? ' negative' : '');
+    }
+
+    document.getElementById('paymentInput').addEventListener('input', updateChange);
+
+    document.querySelectorAll('.menu-item-card').forEach(card => {
+        card.addEventListener('click', function() {
+            const id = parseInt(this.dataset.id);
+            const name = this.dataset.name;
+            const price = parseFloat(this.dataset.price);
+            const stock = parseInt(this.dataset.stock);
+
+            const existing = cart.find(item => item.id === id);
+            const currentQty = existing ? existing.qty : 0;
+
+            if (currentQty >= stock) {
+                alert('Stok tidak mencukupi!');
+                return;
+            }
+
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ id, name, price, qty: 1, stock });
+            }
+            updateCart();
+        });
+    });
+
+    document.getElementById('clearCart').addEventListener('click', function() {
+        if (cart.length > 0 && confirm('Kosongkan keranjang?')) {
+            cart = [];
+            updateCart();
+        }
+    });
+
+    document.getElementById('payBtn').addEventListener('click', function() {
+        const payment = parseFloat(document.getElementById('paymentInput').value) || 0;
+        const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+        if (cart.length === 0) {
+            alert('Keranjang masih kosong!');
+            return;
+        }
+
+        if (payment < total) {
+            alert('Pembayaran kurang! Total: ' + formatRupiah(total));
+            return;
+        }
+
+        const payload = {
+            items: cart.map(item => ({ id: item.id, quantity: item.qty })),
+            payment: payment
+        };
+
+        document.getElementById('payBtn').disabled = true;
+        document.getElementById('payBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses...';
+
+        fetch('{% url "process_transaction" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                currentTransactionId = data.transaction_id;
+                document.getElementById('successInfo').textContent =
+                    'Total: ' + formatRupiah(data.total) + ' | Kembalian: ' + formatRupiah(data.change);
+                document.getElementById('printReceiptBtn').href = '/receipt/' + data.transaction_id + '/';
+                new bootstrap.Modal(document.getElementById('successModal')).show();
+
+                cart = [];
+                updateCart();
+                document.getElementById('paymentInput').value = '';
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(err => {
+            alert('Terjadi kesalahan: ' + err);
+        })
+        .finally(() => {
+            document.getElementById('payBtn').disabled = false;
+            document.getElementById('payBtn').innerHTML = '<i class="bi bi-check-lg me-2"></i>Bayar';
+        });
+    });
+
+    document.getElementById('newTransactionBtn').addEventListener('click', function() {
+        bootstrap.Modal.getInstance(document.getElementById('successModal')).hide();
+        document.getElementById('paymentInput').value = '';
+        updateChange();
+    });
+
+    // Category filter
+    document.querySelectorAll('#categoryFilter .btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('#categoryFilter .btn').forEach(b => {
+                b.classList.remove('btn-primary', 'active');
+                b.classList.add('btn-outline-primary');
+            });
+            this.classList.remove('btn-outline-primary');
+            this.classList.add('btn-primary', 'active');
+
+            const cat = this.dataset.category;
+            document.querySelectorAll('.menu-item-card').forEach(card => {
+                if (cat === 'all' || card.dataset.category === cat) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    });
+
+    // Search
+    document.getElementById('searchItem').addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('.menu-item-card').forEach(card => {
+            const name = card.dataset.name.toLowerCase();
+            card.style.display = name.includes(q) ? '' : 'none';
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends 'kasir/base.html' %}
+{% load humanize %}
+{% block title %}Riwayat Transaksi{% endblock %}
+{% block page_title %}Riwayat Transaksi{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-auto">
+                <label class="form-label small">Dari Tanggal</label>
+                <input type="date" name="start_date" class="form-control" value="{{ start_date }}">
+            </div>
+            <div class="col-auto">
+                <label class="form-label small">Sampai Tanggal</label>
+                <input type="date" name="end_date" class="form-control" value="{{ end_date }}">
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-filter"></i> Filter
+                </button>
+                <a href="{% url 'transaction_history' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-lg"></i> Reset
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Data Transaksi</span>
+        <span class="badge bg-primary">{{ transactions.count }} transaksi</span>
+    </div>
+    <div class="card-body p-0">
+        {% if transactions %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tanggal</th>
+                        <th>Item</th>
+                        <th>Total</th>
+                        <th>Bayar</th>
+                        <th>Kembali</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trx in transactions %}
+                    <tr>
+                        <td><strong>#{{ trx.id|stringformat:"06d" }}</strong></td>
+                        <td>{{ trx.transaction_date|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            {% for item in trx.items.all %}
+                            <span class="badge bg-light text-dark me-1">{{ item.menu_item.name }} x{{ item.quantity }}</span>
+                            {% endfor %}
+                        </td>
+                        <td><strong>Rp{{ trx.total|floatformat:0|intcomma }}</strong></td>
+                        <td>Rp{{ trx.payment|floatformat:0|intcomma }}</td>
+                        <td>Rp{{ trx.change|floatformat:0|intcomma }}</td>
+                        <td>
+                            <a href="{% url 'receipt' trx.id %}" class="btn btn-sm btn-outline-primary" target="_blank">
+                                <i class="bi bi-printer"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-journal-text"></i>
+            <p class="mb-0">Belum ada transaksi</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

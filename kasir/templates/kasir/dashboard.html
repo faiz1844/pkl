@@ -1,0 +1,127 @@
+{% extends 'kasir/base.html' %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card primary d-flex align-items-center gap-3">
+            <div class="stat-icon bg-white bg-opacity-25">
+                <i class="bi bi-cash-coin text-white"></i>
+            </div>
+            <div>
+                <div class="stat-label">Omzet Hari Ini</div>
+                <div class="stat-value">Rp{{ today_omzet|floatformat:0|intcomma }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card success d-flex align-items-center gap-3">
+            <div class="stat-icon bg-white bg-opacity-25">
+                <i class="bi bi-currency-exchange text-white"></i>
+            </div>
+            <div>
+                <div class="stat-label">Omzet Bulan Ini</div>
+                <div class="stat-value">Rp{{ month_omzet|floatformat:0|intcomma }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card info d-flex align-items-center gap-3">
+            <div class="stat-icon bg-white bg-opacity-25">
+                <i class="bi bi-receipt text-white"></i>
+            </div>
+            <div>
+                <div class="stat-label">Transaksi Hari Ini</div>
+                <div class="stat-value">{{ today_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card warning d-flex align-items-center gap-3">
+            <div class="stat-icon bg-white bg-opacity-25">
+                <i class="bi bi-box-seam text-white"></i>
+            </div>
+            <div>
+                <div class="stat-label">Total Menu</div>
+                <div class="stat-value">{{ total_items }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Transaksi Terbaru</span>
+                <a href="{% url 'pos' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg"></i> Transaksi Baru
+                </a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_transactions %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Tanggal</th>
+                                <th>Total</th>
+                                <th>Bayar</th>
+                                <th>Kembali</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for trx in recent_transactions %}
+                            <tr>
+                                <td><strong>#{{ trx.id|stringformat:"06d" }}</strong></td>
+                                <td>{{ trx.transaction_date|date:"d/m/Y H:i" }}</td>
+                                <td>Rp{{ trx.total|floatformat:0|intcomma }}</td>
+                                <td>Rp{{ trx.payment|floatformat:0|intcomma }}</td>
+                                <td>Rp{{ trx.change|floatformat:0|intcomma }}</td>
+                                <td>
+                                    <a href="{% url 'receipt' trx.id %}" class="btn btn-sm btn-outline-primary" target="_blank">
+                                        <i class="bi bi-printer"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-inbox"></i>
+                    <p class="mb-0">Belum ada transaksi hari ini</p>
+                    <a href="{% url 'pos' %}" class="btn btn-primary mt-2">Mulai Transaksi</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">Aksi Cepat</div>
+            <div class="card-body">
+                <div class="d-grid gap-3">
+                    <a href="{% url 'pos' %}" class="btn btn-primary btn-lg">
+                        <i class="bi bi-cart3 me-2"></i>Transaksi Baru
+                    </a>
+                    <a href="{% url 'menu_list' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-pencil-square me-2"></i>Kelola Menu
+                    </a>
+                    <a href="{% url 'report' %}" class="btn btn-outline-success">
+                        <i class="bi bi-graph-up me-2"></i>Lihat Laporan
+                    </a>
+                    <a href="{% url 'transaction_history' %}" class="btn btn-outline-info">
+                        <i class="bi bi-journal-text me-2"></i>Riwayat Transaksi
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

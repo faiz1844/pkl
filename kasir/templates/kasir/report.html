@@ -1,0 +1,165 @@
+{% extends 'kasir/base.html' %}
+{% load humanize %}
+{% block title %}Laporan{% endblock %}
+{% block page_title %}Laporan Omzet{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3 align-items-end">
+            <div class="col-auto">
+                <label class="form-label small">Jenis Laporan</label>
+                <select name="type" class="form-select" onchange="toggleDateInput(this.value)">
+                    <option value="daily" {% if report_type == 'daily' %}selected{% endif %}>Harian</option>
+                    <option value="monthly" {% if report_type == 'monthly' %}selected{% endif %}>Bulanan</option>
+                </select>
+            </div>
+            <div class="col-auto" id="dailyDateInput">
+                <label class="form-label small">Tanggal</label>
+                <input type="date" name="date" class="form-control" value="{{ report_date|date:'Y-m-d' }}">
+            </div>
+            <div class="col-auto" id="monthlyDateInput" style="display:none">
+                <label class="form-label small">Bulan</label>
+                <input type="month" name="date" class="form-control" value="{{ report_date|date:'Y-m' }}">
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i> Tampilkan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if report_type == 'daily' %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card text-center border-primary">
+            <div class="card-body">
+                <div class="text-muted small">Total Omzet</div>
+                <div class="fs-3 fw-bold text-primary">Rp{{ total_omzet|floatformat:0|intcomma }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <div class="text-muted small">Jumlah Transaksi</div>
+                <div class="fs-3 fw-bold text-success">{{ total_transactions }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-info">
+            <div class="card-body">
+                <div class="text-muted small">Tanggal</div>
+                <div class="fs-3 fw-bold text-info">{{ report_date|date:"d F Y" }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif report_type == 'monthly' %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card text-center border-primary">
+            <div class="card-body">
+                <div class="text-muted small">Total Omzet Bulanan</div>
+                <div class="fs-3 fw-bold text-primary">Rp{{ total_omzet|floatformat:0|intcomma }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <div class="text-muted small">Jumlah Transaksi</div>
+                <div class="fs-3 fw-bold text-success">{{ total_transactions }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center border-info">
+            <div class="card-body">
+                <div class="text-muted small">Periode</div>
+                <div class="fs-3 fw-bold text-info">{{ report_month|stringformat:"02d" }}/{{ report_year }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Omzet Harian (Bulan {{ report_month|stringformat:"02d" }}/{{ report_year }})</div>
+    <div class="card-body p-0">
+        {% if daily_report %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>Transaksi</th>
+                        <th>Omzet</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in daily_report %}
+                    <tr>
+                        <td>{{ report_year }}-{{ report_month|stringformat:"02d" }}-{{ day.day|stringformat:"02d" }}</td>
+                        <td>{{ day.daily_count }} transaksi</td>
+                        <td><strong>Rp{{ day.daily_total|floatformat:0|intcomma }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-graph-up"></i>
+            <p class="mb-0">Belum ada data</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">Menu Terjual</div>
+    <div class="card-body p-0">
+        {% if items_sold %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Menu</th>
+                        <th>Jumlah Terjual</th>
+                        <th>Total Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items_sold %}
+                    <tr>
+                        <td><strong>{{ item.menu_item__name }}</strong></td>
+                        <td>{{ item.total_qty }}</td>
+                        <td>Rp{{ item.total_revenue|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-box-seam"></i>
+            <p class="mb-0">Belum ada data penjualan</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleDateInput(type) {
+        document.getElementById('dailyDateInput').style.display = type === 'daily' ? '' : 'none';
+        document.getElementById('monthlyDateInput').style.display = type === 'monthly' ? '' : 'none';
+    }
+</script>
+{% endblock %}
